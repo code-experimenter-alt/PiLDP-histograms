@@ -23,8 +23,12 @@ only needs the Python standard library.
 * verify_inputs.py reconstructs all 31 value and tier arrays from data/,
   the 15 heatmap cells with paired bootstrap intervals, and warm and
   cold timing quantiles from the 150 recorded measurements.
-* example.py computes the four label probabilities and decoder values
-  in the 32-cell example, checks packing and prints the break-even share.
+* example.py checks the two populations and the three-symbol decoder
+  in Figure 1. It runs the opening GROUP BY query in SQLite on 48,842
+  Adult rows and reconstructs the paired intervals for both roll-ups
+  from the saved estimates. It also checks the contribution of one
+  packed report and prints the four label probabilities and break-even
+  share for the 32-cell design.
 * verify_grid.py checks the 612 design settings, 45 complete message
   enumerations, 16 robust mixtures, 70 small-domain comparisons and
   60 certificate rows. results/grid1, results/regret and
@@ -64,8 +68,9 @@ The first plotting program draws the two design figures from the grid
 and regret tables and the three experiment figures from the per-case
 summaries and recorded measurements. The second recomputes classification
 and mutual information from the joint probabilities in results/examples.
-Both write vector PDFs under figures/. The report-flow diagram is drawn
-in the manuscript source. Fonts may differ across platforms.
+Both write single-column vector PDFs under figures/. The two design
+plots stack their panels vertically. The probability diagram in Figure 1
+is drawn directly in LaTeX. Fonts may differ across platforms.
 
 ## Additional numerical experiments
 

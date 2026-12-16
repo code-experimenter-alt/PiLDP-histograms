@@ -1,7 +1,7 @@
 {
  "README.md": {
-  "bytes": 4565,
-  "sha256": "5637c9a62f9db80bdcb4bbab96f295ccd33c303b69692dd15395672a86877df3"
+  "bytes": 4870,
+  "sha256": "6c5d4c5ca368517dd333d20e20711d3e8ae1a5239b229569c14b79097ed5d269"
  },
  "data/README.md": {
   "bytes": 1371,
@@ -20,8 +20,8 @@
   "sha256": "1559d51dcf327f4f8c71b711ceed7fd95a382fc8d8e1998667f4f23b82860403"
  },
  "example.py": {
-  "bytes": 2030,
-  "sha256": "3eefcc308173c65b06726cda14ef54ed542fa4e5874227d63bc4d7bae59eb477"
+  "bytes": 6261,
+  "sha256": "820d3a9970cd3aed33190da9f2b60a9f1824ccb8f900602af75b387849db6b73"
  },
  "replay.py": {
   "bytes": 3397,
@@ -1304,8 +1304,8 @@
   "sha256": "7ca8a1736e0a0d9a6c2c9317deefc12132601ba5c4c9cb38a3dc7536e41eca0c"
  },
  "src/plot_experiments.py": {
-  "bytes": 20413,
-  "sha256": "49a6f1ba28363004fc588b08a3eccdf73d0e3e9fddd68027ccf8f17e29cd84f5"
+  "bytes": 20650,
+  "sha256": "c0a08cd493a91e869e9d358dee98c051021d52739562fee39c2dc4ad3f85a661"
  },
  "src/plot_information.py": {
   "bytes": 3519,

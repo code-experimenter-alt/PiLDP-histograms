@@ -270,30 +270,31 @@ def theory_figures():
     qcross=(common-num(opt70,"lowrisk"))/(num(opt70,"highrisk")-num(opt70,"lowrisk"))
     if not 0<qcross<1: raise ValueError("Selected Opt70 policy has no interior crossover")
     gain20=100*(1-(.8*num(opt70,"lowrisk")+.2*num(opt70,"highrisk"))/common)
-    fig,axes=plt.subplots(1,2,figsize=(7,2.65))
-    fig.subplots_adjust(left=.105,right=.965,bottom=.20,top=.86,wspace=.30)
+    fig,axes=plt.subplots(2,1,figsize=(3.48,4.21))
+    fig.subplots_adjust(left=.166,right=.95,bottom=.112,top=.935,hspace=.67)
     qs=np.linspace(0,1,501)
     for name,row in (("Opt70",opt70),("Opt10",opt10),("Robust",rob)):
         gains=100*(1-((1-qs)*num(row,"lowrisk")+qs*num(row,"highrisk"))/common)
         axes[0].plot(qs*100,gains,color=COLORS[name],label=name.replace('Opt','Opt-'),
                       linestyle={"Opt70":"-","Opt10":"--","Robust":"-."}[name])
     axes[0].axhline(0,color=COLORS["Common"],linewidth=.9,label="Common")
-    axes[0].axvline(20,color="#888888",linestyle=":",linewidth=.8)
+    axes[0].set_ylim(-16,37)
     axes[0].axvline(100*qcross,color=COLORS["Opt70"],linestyle=":",linewidth=.8)
     axes[0].plot([20],[gain20],"o",color=COLORS["Opt70"],markersize=3.5)
-    axes[0].annotate("20% shift",xy=(20,gain20),xycoords="data",
-                     xytext=(.58,.05),textcoords="axes fraction",fontsize=8.5,
+    axes[0].annotate(f"{gain20:.2f}% at 20% share",xy=(20,gain20),xycoords="data",
+                     xytext=(.52,.044),textcoords="axes fraction",fontsize=8.0,
                      arrowprops={"arrowstyle":"-","color":"#555555","lw":.7})
     axes[0].annotate(f"{100*qcross:.2f}% break-even",xy=(100*qcross,0),xycoords="data",
-                     xytext=(.40,.19),textcoords="axes fraction",fontsize=8.5,
+                     xytext=(.45,.198),textcoords="axes fraction",fontsize=8.0,
                      arrowprops={"arrowstyle":"-","color":COLORS["Opt70"],"lw":.7})
     axes[0].set_xlim(0,100)
     axes[0].set_xticks([0,25,50,75,100])
-    axes[0].set_xlabel("Actual high-budget proportion (%)")
-    axes[0].set_ylabel("Risk reduction versus Common (%)")
-    axes[0].set_title(r"(a) Changing proportions, $\eta=0.75$",loc="left")
+    axes[0].set_xlabel("Actual high-budget share (%)")
+    axes[0].set_ylabel("Risk reduction (%)")
+    axes[0].set_title(r"(a) Gain over Common at $\eta=0.75$",loc="left")
     axes[0].legend(loc="upper left",ncol=2,frameon=False,
-                    handlelength=1.6,columnspacing=.9)
+                    handlelength=1.5,columnspacing=.86,borderaxespad=.25,
+                    labelspacing=.25,handletextpad=.45)
     matched=[]
     for q,color,marker in ((.3,"#56B4E9","^"),(.7,COLORS["Opt70"],"o"),(.9,"#003F5C","s")):
         selected=sorted([r for r in domain if math.isclose(num(r,"design_high"),q)],
@@ -304,12 +305,13 @@ def theory_figures():
             close(recomputed,num(row,"relative_gain"),"Matched-mixture gain",atol=2e-8)
         axes[1].plot([num(r,"eta") for r in selected],
                       [100*num(r,"relative_gain") for r in selected],
-                      color=color,marker=marker,label=f"Design {100*q:.0f}%")
+                      color=color,marker=marker,label=f"{100*q:.0f}% share")
         matched.extend(selected)
-    axes[1].set_xlabel(r"Tier-privacy budget $\eta$")
-    axes[1].set_ylabel("Matched risk reduction (%)")
-    axes[1].set_title("(b) Utility as tier privacy relaxes",loc="left")
-    axes[1].legend(loc="upper left",frameon=False,handlelength=1.6)
+    axes[1].set_xlabel(r"Tier leakage cap $\eta$")
+    axes[1].set_ylabel("Risk reduction (%)")
+    axes[1].set_title("(b) Matched design and actual shares",loc="left")
+    axes[1].legend(loc="upper left",frameon=False,handlelength=1.6,
+                   labelspacing=.25,handletextpad=.5)
     for ax in axes: grid(ax)
     METADATA["tradeoff"]={
         "d":32,"eps":[.5,2.],"eta_for_shift":.75,
@@ -320,8 +322,8 @@ def theory_figures():
     }
     finish(fig,"r2_tradeoff")
 
-    fig,axes=plt.subplots(1,2,figsize=(7,2.60))
-    fig.subplots_adjust(left=.105,right=.965,bottom=.21,top=.85,wspace=.31)
+    fig,axes=plt.subplots(2,1,figsize=(3.48,4.04))
+    fig.subplots_adjust(left=.164,right=.965,bottom=.116,top=.935,hspace=.72)
     etas=np.array([num(r,"eta") for r in local])
     leading=np.array([num(r,"leading") for r in local])
     if np.any(leading<=0): raise ValueError("Nonpositive small-budget leading term")
@@ -331,10 +333,10 @@ def theory_figures():
                  marker="s",linestyle="--",color="#555555",label="Upper bound")
     axes[0].axhline(1,color="#999999",linestyle=":",linewidth=.8)
     axes[0].set_xscale("log")
-    axes[0].set_xlabel(r"Tier-privacy budget $\eta$")
-    axes[0].set_ylabel("Gain / quadratic leading term")
-    axes[0].set_title(r"(a) Quadratic behavior at small $\eta$",loc="left")
-    axes[0].legend(loc="best",frameon=False)
+    axes[0].set_xlabel(r"Tier leakage cap $\eta$")
+    axes[0].set_ylabel("Gain / leading term")
+    axes[0].set_title(r"(a) Quadratic gain at small $\eta$",loc="left")
+    axes[0].legend(loc="lower left",frameon=False,handlelength=1.8,labelspacing=.26)
     robust=sorted(robust,key=lambda r:num(r,"eta"))
     etas=[num(r,"eta") for r in robust]
     for key,label,color,marker in (("regret70","Opt-70",COLORS["Opt70"],"o"),
@@ -346,10 +348,12 @@ def theory_figures():
     hi=np.array([num(r,"upper") for r in robust])
     if np.any(lo>hi+1e-6): raise ValueError("Inverted minimax regret bounds")
     axes[1].fill_between(etas,lo,hi,color=COLORS["Robust"],alpha=.2)
-    axes[1].set_xlabel(r"Tier-privacy budget $\eta$")
-    axes[1].set_ylabel("Worst-case additive regret")
-    axes[1].set_title("(b) Protection against mixture changes",loc="left")
-    axes[1].legend(loc="upper left",frameon=False,ncol=1)
+    axes[1].set_xlabel(r"Tier leakage cap $\eta$")
+    axes[1].set_ylabel("Worst-case regret")
+    axes[1].set_title("(b) Unknown share from 10% to 90%",loc="left")
+    axes[1].set_ylim(-1.2,46.9)
+    axes[1].legend(loc="lower right",bbox_to_anchor=(.853,.005),frameon=False,handlelength=1.4,
+                   handletextpad=.45,labelspacing=.16,borderaxespad=.12)
     for ax in axes: grid(ax)
     METADATA["theory_regret"]={"d":32,"local_rows":local,"robust_rows":robust,
         "band_note":"The Robust band is the saved lower/upper minimax bracket, not a sampling confidence interval",
