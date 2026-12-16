@@ -1,7 +1,7 @@
 {
  "README.md": {
-  "bytes": 4870,
-  "sha256": "6c5d4c5ca368517dd333d20e20711d3e8ae1a5239b229569c14b79097ed5d269"
+  "bytes": 7533,
+  "sha256": "7798478522daf0f6fae82c168129fa39d72f408005493c07b49907ab7c3f5a27"
  },
  "data/README.md": {
   "bytes": 1371,
@@ -1291,6 +1291,10 @@
   "bytes": 5942,
   "sha256": "e2b61d7023053795c89cc23f08d13fefb392914e708bd02b8408d2e9141e9ddc"
  },
+ "src/figure_style.py": {
+  "bytes": 5198,
+  "sha256": "ad9aeedf2522f92705e916957263a1b31467de327c9973e4fa3bd88342925138"
+ },
  "src/generate_inference.py": {
   "bytes": 7772,
   "sha256": "f61a88a55e8b93a83bedb2e9b32b8711625606c0b78948694ab82639369e84f3"
@@ -1303,13 +1307,17 @@
   "bytes": 8666,
   "sha256": "7ca8a1736e0a0d9a6c2c9317deefc12132601ba5c4c9cb38a3dc7536e41eca0c"
  },
+ "src/paired_gains.py": {
+  "bytes": 4915,
+  "sha256": "cf56cf7af43e41c86a8d8640dc3a93a611b2ec0df04cffe4f976ddea699b6bb9"
+ },
  "src/plot_experiments.py": {
-  "bytes": 20650,
-  "sha256": "c0a08cd493a91e869e9d358dee98c051021d52739562fee39c2dc4ad3f85a661"
+  "bytes": 19864,
+  "sha256": "0446847925d22579905fe6c90b5d900d6f75149b09cd0a20ac09c985b61aa2da"
  },
  "src/plot_information.py": {
-  "bytes": 3519,
-  "sha256": "98db00d54c12b1957fbb6b06ebe6667a781749210b2413d8972474f0b1b6c502"
+  "bytes": 3740,
+  "sha256": "d0c58126d8b6da0f24d4b3b3283800dfa9ed749cfee694c78832e2865b5de5c4"
  },
  "src/protocol.py": {
   "bytes": 2614,
@@ -1334,6 +1342,10 @@
  "verify.py": {
   "bytes": 725,
   "sha256": "ad04706cbcbaf75f87ba11145fdacf02fdc27b8f84b7834441ed1ceeba746a48"
+ },
+ "verify_figures.py": {
+  "bytes": 5825,
+  "sha256": "d0429e8511222462727c784001bec15d4165239f45a95757b010508013e9beb8"
  },
  "verify_grid.py": {
   "bytes": 3126,

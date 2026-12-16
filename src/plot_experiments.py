@@ -1,405 +1,387 @@
-"""Generate the design and experimental figures from the published CSV tables."""
-import argparse, csv, math
+"""Generate Figures 2–5 and 7 from the released designs and recorded trials."""
+import argparse
+import json
 from pathlib import Path
+import sys
+
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
-from matplotlib.ticker import NullFormatter, FuncFormatter, LogLocator
 
-METADATA = {}
-PLOTMETHODS = ("Common", "Opt70", "Robust", "Cap70")
-COLORS = {"Common": "#555555", "Opt70": "#0072B2", "Opt10": "#CC79A7",
-          "Robust": "#009E73", "Cap70": "#D55E00", "CapPi": "#E69F00",
-          "Drop": "#999999", "Tier": "#111111"}
-MARKERS = {"Common": "o", "Opt70": "D", "Robust": "s", "Cap70": "^"}
-def num(row, key):
-    value = float(row[key])
-    if not math.isfinite(value):
-        raise ValueError(f"Nonfinite {key}: {row}")
-    return value
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from figure_style import (BLUE, BLUE_MAP, GRAY, ORANGE_MAP, PALE, PLUM, RULE, RUST,
+                          TEAL, TEXT, WIDTH, LinearSegmentedColormap, NullLocator,
+                          axes, box, check, dotline, endlabel, figure, finish,
+                          ink, marker, one, read, select, strip, text, title)
+from paired_gains import CASES, DATASETS, METHODS, QUERIES, effects, write
 
-def close(a, b, message, rtol=1e-8, atol=1e-12):
-    if not math.isclose(float(a), float(b), rel_tol=rtol, abs_tol=atol):
-        raise ValueError(f"{message}: {a} != {b}")
-
-def unique(rows, **filters):
-    hits = [r for r in rows if all(str(r[k]) == str(v) for k,v in filters.items())]
-    if len(hits) != 1:
-        raise ValueError(f"Expected one row, found {len(hits)} for {filters}")
-    return hits[0]
-
-def ci(row, scale=1.0):
-    mean, half = num(row, "mean"), num(row, "ci95_half")
-    close(num(row, "ci95_low"), mean-half, "CI low")
-    close(num(row, "ci95_high"), mean+half, "CI high")
-    if mean < 0 or half < 0:
-        raise ValueError("Invalid nonnegative-loss interval")
-    return mean*scale, half*scale
-
-def decimal(value, places=2):
-    if not math.isfinite(float(value)):
-        raise ValueError("Nonfinite macro")
-    return f"{float(value):.{places}f}"
-
-def style():
-    plt.rcParams.update({
-        "font.family": "DejaVu Sans", "font.size": 8.5,
-        "axes.titlesize": 9.1, "axes.titleweight":"bold", "axes.labelsize": 9.0,
-        "xtick.labelsize": 8.5, "ytick.labelsize": 8.5,
-        "legend.fontsize": 8.5, "figure.titlesize": 9.5,
-        "axes.linewidth": .7, "lines.linewidth": 1.25,
-        "lines.markersize": 4.0, "pdf.fonttype": 42, "ps.fonttype": 42,
-        "savefig.facecolor": "white", "axes.spines.top": False,
-        "axes.spines.right": False, "axes.axisbelow": True,
-        "axes.unicode_minus": True,
-    })
-
-def grid(ax):
-    ax.grid(True, axis="y", alpha=.22, linewidth=.6)
-
-def safe_log(ax, values, axis="y"):
-    if min(values) <= 0:
-        raise ValueError("A requested log axis has a nonpositive interval endpoint")
-    (ax.set_yscale if axis=="y" else ax.set_xscale)("log")
-    which = ax.yaxis if axis=="y" else ax.xaxis
-    which.set_minor_formatter(NullFormatter())
-
-def srow(summary, dataset, method, pp, case="correlated70", part="primary"):
-    return unique(summary,part=part,dataset=dataset,case=case,method=method,
-                  postprocess=pp,metric="hist_l2",workload="")
-
-def utility_figure(summary,workloads):
-    fig,axes=plt.subplots(2,1,figsize=(3.42,3.61))
-    fig.subplots_adjust(left=.183,right=.945,bottom=.212,top=.912,hspace=.68)
-    x=np.arange(3)
-    offsets=np.linspace(-.27,.27,len(PLOTMETHODS))
-    endpoints=[]
-    for method,offset in zip(PLOTMETHODS,offsets):
-        vals=[ci(srow(summary,ds,method,"Simplex"),1000)
-              for ds in ("Adult","Car","Zipf")]
-        means,half=np.asarray(vals).T
-        endpoints.extend(means-half)
-        axes[0].errorbar(x+offset,means,yerr=half,fmt=MARKERS[method],
-                         color=COLORS[method],capsize=2,elinewidth=.9,
-                         label=method,linestyle="none")
-    safe_log(axes[0],endpoints)
-    axes[0].set_xticks(x,["Adult (32)","Car (4)","Zipf (128)"])
-    axes[0].set_xlim(-.55,2.55)
-    axes[0].set_ylabel(r"Histogram MSE ($10^{-3}$)")
-    axes[0].set_title("(a) Correlated assignment (70%)",loc="left")
-    names=("Education","Income","EducationPrefix","HighIncomeEducationPrefix")
-    labels=("Education\nbins","Income\nbins","Edu.\nprefixes","High-inc.\nprefixes")
-    endpoints=[]
-    x=np.arange(len(names))
-    for method,offset in zip(PLOTMETHODS,offsets):
-        vals=[ci(unique(workloads,part="primary",dataset="Adult",
-                        case="correlated70",method=method,postprocess="Simplex",
-                        metric="workload/"+name,workload=name),1000) for name in names]
-        means,half=np.asarray(vals).T
-        endpoints.extend(means-half)
-        axes[1].errorbar(x+offset,means,yerr=half,fmt=MARKERS[method],
-                         color=COLORS[method],capsize=2,elinewidth=.9,
-                         label=method,linestyle="none")
-    safe_log(axes[1],endpoints)
-    axes[1].set_xticks(x,labels)
-    axes[1].set_xlim(-.55,3.55)
-    axes[1].set_ylabel(r"Query MSE ($10^{-3}$)")
-    axes[1].set_title("(b) Adult structured workloads",loc="left")
-    for ax in axes: grid(ax)
-    handles,labels=axes[0].get_legend_handles_labels()
-    fig.legend(handles,[z.replace("70","-70") for z in labels],loc="lower center",bbox_to_anchor=(.5,.015),
-               ncol=4,frameon=False,handlelength=.94,columnspacing=.83,handletextpad=.33)
-    METADATA["utility_figure"]={
-        "postprocess":"Simplex","primary_case":"correlated70",
-        "methods":list(PLOTMETHODS),"datasets":["Adult","Car","Zipf"],
-        "adult_workloads":list(names),
-        "query_mse_definition":"Mean squared error over the queries within each fixed family",
-    }
-    finish(fig,"r2_utility")
-
-def sensitivity_figure(summary,heatmap):
-    fig,axes=plt.subplots(2,1,figsize=(3.42,3.91))
-    fig.subplots_adjust(left=.184,right=.93,bottom=.197,top=.93,hspace=.91)
-    data=np.array([r["reduction_percent"] for r in heatmap]).reshape(3,5)
-    limit=max(10.,math.ceil(np.max(np.abs(data))/10)*10)
-    cmap=LinearSegmentedColormap.from_list("OptCap",["#D55E00","#FCFCFC","#0072B2"])
-    im=axes[0].imshow(data,cmap=cmap,norm=TwoSlopeNorm(0,-limit,limit),aspect="auto")
-    for k,row in enumerate(heatmap):
-        iy,ix=divmod(k,5)
-        color="white" if abs(row["reduction_percent"])>limit*.65 else "#111111"
-        axes[0].text(ix,iy,decimal(row["reduction_percent"],0),
-                     ha="center",va="center",color=color,fontsize=8.5)
-        if row["ci95_low"]<=0<=row["ci95_high"]:
-            axes[0].plot(ix+.33,iy-.27,marker="o",mfc="none",mec=color,
-                         markersize=3.5,linestyle="none")
-    axes[0].set_xticks(range(5),["10%","30%","50%","70%","90%"])
-    axes[0].set_yticks(range(3),["0","−1.2","−2.4"])
-    axes[0].set_xlabel("High-tier share")
-    axes[0].set_ylabel("Score shift")
-    axes[0].set_title("(a) Opt-70 gain over Cap-70 (%)",loc="left")
-    cb=fig.colorbar(im,ax=axes[0],fraction=.045,pad=.035)
-    cb.ax.tick_params(labelsize=8.5)
-    endpoints=[]
-    ns=(1024,4096,16384,48842)
-    sample_rows=[]
-    for method in PLOTMETHODS:
-        chosen=[srow(summary,"Adult",method,"Simplex",case=f"n{n}",part="sample") for n in ns]
-        vals=[ci(row,1000) for row in chosen]
-        means,half=np.asarray(vals).T
-        endpoints.extend(means-half)
-        axes[1].errorbar(ns,means,yerr=half,fmt=MARKERS[method]+"-",
-                         color=COLORS[method],capsize=2,elinewidth=.8,label=method)
-        sample_rows.extend(chosen)
-    safe_log(axes[1],endpoints)
-    axes[1].set_xscale("log")
-    axes[1].set_xticks(ns,["1,024","4,096","16,384","48,842"])
-    axes[1].xaxis.set_minor_formatter(NullFormatter())
-    axes[1].set_xlabel("Number of records")
-    axes[1].set_ylabel(r"Histogram MSE ($10^{-3}$)")
-    axes[1].set_title("(b) Nested Adult samples",loc="left")
-    grid(axes[1])
-    handles,labels=axes[1].get_legend_handles_labels()
-    fig.legend(handles,[z.replace("70","-70") for z in labels],loc="lower center",bbox_to_anchor=(.5,.015),
-               ncol=4,frameon=False,handlelength=.94,columnspacing=.83,handletextpad=.33)
-    METADATA["sample_figure"]={"postprocess":"Simplex","rows":sample_rows,
-        "nesting":"One fixed permutation; each larger sample contains every smaller sample",
-        "requested_high":.7,"shift":-1.2,"d":32}
-    finish(fig,"r2_sensitivity")
-
-def systems_figure(stats):
-    fig,axes=plt.subplots(2,1,figsize=(3.42,4.12))
-    fig.subplots_adjust(left=.171,right=.945,bottom=.235,top=.927,hspace=.90)
-    methods=("Common5","Hidden5")
-    colors={"Common5":COLORS["Common"],"Hidden5":COLORS["Opt70"]}
-    markers={"Common5":"o","Hidden5":"D"}
-    labels={}
-    for method in methods:
-        bits=sorted(set(r["bits"] for r in stats if r["method"]==method))
-        actual=str(bits[0]) if len(bits)==1 else f"{bits[0]}–{bits[-1]}"
-        labels[method]=method[:-1]+f" ({actual} bits)"
-    for ax,variable,fixed in ((axes[0],"d",{"n":1000000}),
-                              (axes[1],"n",{"d":65536})):
-        endpoints=[]
-        for method in methods:
-            rows=sorted([r for r in stats if r["method"]==method and
-                         all(r[k]==v for k,v in fixed.items())],key=lambda r:r[variable])
-            xs=[r[variable] for r in rows]
-            for phase in (("warm","cold") if variable=="d" else ("warm",)):
-                med=np.array([r[phase+"_s_median"] for r in rows])
-                low=np.array([r[phase+"_s_q25"] for r in rows])
-                high=np.array([r[phase+"_s_q75"] for r in rows])
-                endpoints.extend(low)
-                ax.errorbar(xs,med,yerr=np.stack([med-low,high-med]),
-                    color=colors[method],marker=markers[method],
-                    markerfacecolor="none" if method=="Common5" else colors[method],
-                    markersize=6.3 if method=="Common5" else 3.5,
-                    linestyle="-" if phase=="warm" else "--",
-                    alpha=1 if phase=="warm" else .7,capsize=2,elinewidth=.7,
-                    label=labels[method]+", "+phase)
-        safe_log(ax,endpoints)
-        ax.set_xscale("log")
-        if variable=="d":
-            ax.yaxis.set_major_locator(LogLocator(base=10,subs=(1.,2.,5.)))
-            ax.yaxis.set_major_formatter(FuncFormatter(lambda value,_: f"{value:g}"))
-            ticks=sorted(set(r["d"] for r in stats))
-            ticklabels=[str(d) if d<1024 else f"{d//1024}K" for d in ticks]
-            ax.set_xlabel("Domain size")
-            ax.set_title(r"(a) Domain scaling, $n=10^6$",loc="left")
-        else:
-            ticks=sorted(set(r["n"] for r in stats))
-            ticklabels=[f"{n:,}" for n in ticks]
-            ax.set_xlabel("Number of records")
-            ax.set_title(r"(b) Record scaling, $d=65{,}536$",loc="left")
-        ax.set_xticks(ticks,ticklabels)
-        ax.xaxis.set_minor_formatter(NullFormatter())
-        ax.set_ylabel("Time (s)")
-        grid(ax)
-    from matplotlib.lines import Line2D
-    handles=[Line2D([0],[0],color=colors[m],marker=markers[m],linestyle="-",
-                    markerfacecolor="none" if m=="Common5" else colors[m],
-                    label=labels[m]) for m in methods]
-    handles.extend([Line2D([0],[0],color="#333333",linestyle="-",
-                           label="Warm"),
-                    Line2D([0],[0],color="#777777",linestyle="--",
-                           label="Cold")])
-    fig.legend(handles=handles,loc="lower center",bbox_to_anchor=(.5,.005),
-               ncol=2,frameon=False,handlelength=1.58,columnspacing=1.50,handletextpad=.45)
-    METADATA["systems_figure"]={
-        "methods":labels,"domain_panel_n":1000000,"record_panel_d":65536,
-        "upper_bound_payload_bits":5,
-        "warm":"Encoding and aggregation only; setup and policy design excluded",
-        "cold":"Warm plus cold setup; policy design excluded",
-        "interval":"25th to 75th percentiles of the five saved repetitions",
-    }
-    finish(fig,"r2_systems")
-
-
-def read_rows(path):
-    with path.open(newline="", encoding="utf-8") as fp:
-        return list(csv.DictReader(fp))
-
-def integer(row, key):
-    x = num(row, key)
-    if int(x) != x:
-        raise ValueError(f"Noninteger {key}")
-    return int(x)
-
-def one_numeric(rows,filters):
-    selected=[r for r in rows if all(math.isclose(num(r,k),float(v),rel_tol=0,abs_tol=1e-10)
-                                   for k,v in filters.items())]
-    if len(selected)!=1: raise ValueError(f"Theory row selection: {filters}, matches={len(selected)}")
-    return selected[0]
-
-def theory_figures():
-    original=read_rows(ROOT/"results/grid1/grid.csv")
-    domain=[r for r in original if integer(r,"d")==32 and
-            math.isclose(num(r,"low"),.5) and math.isclose(num(r,"high"),2.)]
-    if not domain: raise ValueError("Missing original two-tier tradeoff grid")
-    robust_rows=read_rows(ROOT/"results/regret/robust.csv")
-    robust=[r for r in robust_rows if integer(r,"d")==32]
-    local_rows=read_rows(ROOT/"results/regret/local.csv")
-    local=sorted([r for r in local_rows if integer(r,"d")==32],key=lambda r:num(r,"eta"))
-    if len(local)!=7: raise ValueError("Unexpected small-eta grid")
-    opt70=one_numeric(domain,{"eta":.75,"design_high":.7})
-    opt10=one_numeric(domain,{"eta":.75,"design_high":.1})
-    rob=one_numeric(robust,{"eta":.75})
-    common=num(opt70,"common")
-    close(common,num(opt10,"common"),"Common reference across designs")
-    qcross=(common-num(opt70,"lowrisk"))/(num(opt70,"highrisk")-num(opt70,"lowrisk"))
-    if not 0<qcross<1: raise ValueError("Selected Opt70 policy has no interior crossover")
-    gain20=100*(1-(.8*num(opt70,"lowrisk")+.2*num(opt70,"highrisk"))/common)
-    fig,axes=plt.subplots(2,1,figsize=(3.48,4.21))
-    fig.subplots_adjust(left=.166,right=.95,bottom=.112,top=.935,hspace=.67)
-    qs=np.linspace(0,1,501)
-    for name,row in (("Opt70",opt70),("Opt10",opt10),("Robust",rob)):
-        gains=100*(1-((1-qs)*num(row,"lowrisk")+qs*num(row,"highrisk"))/common)
-        axes[0].plot(qs*100,gains,color=COLORS[name],label=name.replace('Opt','Opt-'),
-                      linestyle={"Opt70":"-","Opt10":"--","Robust":"-."}[name])
-    axes[0].axhline(0,color=COLORS["Common"],linewidth=.9,label="Common")
-    axes[0].set_ylim(-16,37)
-    axes[0].axvline(100*qcross,color=COLORS["Opt70"],linestyle=":",linewidth=.8)
-    axes[0].plot([20],[gain20],"o",color=COLORS["Opt70"],markersize=3.5)
-    axes[0].annotate(f"{gain20:.2f}% at 20% share",xy=(20,gain20),xycoords="data",
-                     xytext=(.52,.044),textcoords="axes fraction",fontsize=8.0,
-                     arrowprops={"arrowstyle":"-","color":"#555555","lw":.7})
-    axes[0].annotate(f"{100*qcross:.2f}% break-even",xy=(100*qcross,0),xycoords="data",
-                     xytext=(.45,.198),textcoords="axes fraction",fontsize=8.0,
-                     arrowprops={"arrowstyle":"-","color":COLORS["Opt70"],"lw":.7})
-    axes[0].set_xlim(0,100)
-    axes[0].set_xticks([0,25,50,75,100])
-    axes[0].set_xlabel("Actual high-budget share (%)")
-    axes[0].set_ylabel("Risk reduction (%)")
-    axes[0].set_title(r"(a) Gain over Common at $\eta=0.75$",loc="left")
-    axes[0].legend(loc="upper left",ncol=2,frameon=False,
-                    handlelength=1.5,columnspacing=.86,borderaxespad=.25,
-                    labelspacing=.25,handletextpad=.45)
-    matched=[]
-    for q,color,marker in ((.3,"#56B4E9","^"),(.7,COLORS["Opt70"],"o"),(.9,"#003F5C","s")):
-        selected=sorted([r for r in domain if math.isclose(num(r,"design_high"),q)],
-                        key=lambda r:num(r,"eta"))
-        if not selected: raise ValueError("Missing matched-mixture eta grid")
-        for row in selected:
-            recomputed=1-((1-q)*num(row,"lowrisk")+q*num(row,"highrisk"))/num(row,"common")
-            close(recomputed,num(row,"relative_gain"),"Matched-mixture gain",atol=2e-8)
-        axes[1].plot([num(r,"eta") for r in selected],
-                      [100*num(r,"relative_gain") for r in selected],
-                      color=color,marker=marker,label=f"{100*q:.0f}% share")
-        matched.extend(selected)
-    axes[1].set_xlabel(r"Tier leakage cap $\eta$")
-    axes[1].set_ylabel("Risk reduction (%)")
-    axes[1].set_title("(b) Matched design and actual shares",loc="left")
-    axes[1].legend(loc="upper left",frameon=False,handlelength=1.6,
-                   labelspacing=.25,handletextpad=.5)
-    for ax in axes: grid(ax)
-    METADATA["tradeoff"]={
-        "d":32,"eps":[.5,2.],"eta_for_shift":.75,
-        "opt70_row":opt70,"opt10_row":opt10,"robust_row":rob,
-        "common_risk":common,"opt70_crossover_high_proportion":qcross,
-        "opt70_gain_at_high20_percent":gain20,"matched_eta_rows":matched,
-        "risk_note":"Analytic per-report risk for a pointwise-calibrated common decoder, not empirical postprocessed MSE",
-    }
-    finish(fig,"r2_tradeoff")
-
-    fig,axes=plt.subplots(2,1,figsize=(3.48,4.04))
-    fig.subplots_adjust(left=.164,right=.965,bottom=.116,top=.935,hspace=.72)
-    etas=np.array([num(r,"eta") for r in local])
-    leading=np.array([num(r,"leading") for r in local])
-    if np.any(leading<=0): raise ValueError("Nonpositive small-budget leading term")
-    axes[0].plot(etas,[num(r,"gain_feasible")/num(r,"leading") for r in local],
-                 marker="o",color=COLORS["Opt70"],label="Feasible gain")
-    axes[0].plot(etas,[num(r,"gain_upper")/num(r,"leading") for r in local],
-                 marker="s",linestyle="--",color="#555555",label="Upper bound")
-    axes[0].axhline(1,color="#999999",linestyle=":",linewidth=.8)
-    axes[0].set_xscale("log")
-    axes[0].set_xlabel(r"Tier leakage cap $\eta$")
-    axes[0].set_ylabel("Gain / leading term")
-    axes[0].set_title(r"(a) Quadratic gain at small $\eta$",loc="left")
-    axes[0].legend(loc="lower left",frameon=False,handlelength=1.8,labelspacing=.26)
-    robust=sorted(robust,key=lambda r:num(r,"eta"))
-    etas=[num(r,"eta") for r in robust]
-    for key,label,color,marker in (("regret70","Opt-70",COLORS["Opt70"],"o"),
-                                   ("regret50","Opt-50","#CC79A7","^"),
-                                   ("upper","Robust",COLORS["Robust"],"s")):
-        axes[1].plot(etas,[num(r,key) for r in robust],
-                      color=color,marker=marker,label=label)
-    lo=np.array([num(r,"lower") for r in robust])
-    hi=np.array([num(r,"upper") for r in robust])
-    if np.any(lo>hi+1e-6): raise ValueError("Inverted minimax regret bounds")
-    axes[1].fill_between(etas,lo,hi,color=COLORS["Robust"],alpha=.2)
-    axes[1].set_xlabel(r"Tier leakage cap $\eta$")
-    axes[1].set_ylabel("Worst-case regret")
-    axes[1].set_title("(b) Unknown share from 10% to 90%",loc="left")
-    axes[1].set_ylim(-1.2,46.9)
-    axes[1].legend(loc="lower right",bbox_to_anchor=(.853,.005),frameon=False,handlelength=1.4,
-                   handletextpad=.45,labelspacing=.16,borderaxespad=.12)
-    for ax in axes: grid(ax)
-    METADATA["theory_regret"]={"d":32,"local_rows":local,"robust_rows":robust,
-        "band_note":"The Robust band is the saved lower/upper minimax bracket, not a sampling confidence interval",
+POLICIES = {
+    "Opt70": (BLUE, "o", "Opt-70"),
+    "Opt10": (PLUM, "^", "Opt-10"),
+    "Robust": (TEAL, "s", "Robust"),
 }
-    finish(fig,"r2_regret")
 
 
-def finish(fig, name):
-    fig.savefig(OUT / (name + ".pdf"), bbox_inches="tight", pad_inches=.035,
-                metadata={"Creator": "Matplotlib", "CreationDate": None})
-    plt.close(fig)
+def regret(results, out):
+    small = sorted(select(read(results/"regret/local.csv"), d=32), key=lambda r: float(r["eta"]))
+    robust = sorted(select(read(results/"regret/robust.csv"), d=32), key=lambda r: float(r["eta"]))
+    if len(small) != 7 or len(robust) != 8:
+        raise ValueError("Incomplete grid at d=32")
+    fig = figure(223)
+    title(fig, 6, "a", "Gain relative to the quadratic prediction")
+    ax = axes(fig, 25, 19, 210, 61)
+    xs = [float(r["eta"]) for r in small]
+    bounds, gains = [[float(r[k])/float(r["leading"]) for r in small]
+                     for k in ("gain_upper", "gain_feasible")]
+    if not all(0 <= g <= u + 1e-7 for g, u in zip(gains, bounds)):
+        raise ValueError("Invalid gain limits")
+    ax.set_xscale("log")
+    ax.set(xlim=(.00095, .106), ylim=(.69, 1.025))
+    ax.set_xticks([.001, .002, .005, .01, .02, .05, .1],
+                  ["0.001", "0.002", "0.005", "0.01", "0.02", "0.05", "0.1"])
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.set_yticks([.7, .8, .9, 1], ["0.7", "0.8", "0.9", "1.0"])
+    ax.fill_between(xs, gains, bounds, color="#DEEEF8", zorder=1)
+    dotline(ax, xs, bounds, GRAY, "s", (0, (3, 2)), size=4.3, hollow=True)
+    dotline(ax, xs, gains, BLUE, "o", size=3.7)
+    marker(fig, 36, 55, "s", GRAY, "Upper bound", hollow=True)
+    marker(fig, 36, 68, "o", BLUE, "Construction")
+    ax.annotate(f"{gains[-1]:.3f}", (xs[-1], gains[-1]), (-5, 0),
+                textcoords="offset points", va="center", ha="right", fontsize=7.4,
+                color=BLUE, fontweight="bold")
+    text(fig, 130, 99, "Tier leakage cap η", 8, ha="center")
+    title(fig, 117, "b", "Worst regret at high-tier shares of 10%–90%")
+    ax = axes(fig, 25, 131, 169, 68)
+    x = [float(r["eta"]) for r in robust]
+    if any(float(r["lower"]) > float(r["upper"]) + 1e-6 for r in robust):
+        raise ValueError("Invalid regret bounds")
+    ax.set(xlim=(0, 2.02), ylim=(-2, 49))
+    ax.set_yticks([0, 10, 20, 30, 40])
+    ax.set_xticks([0, .5, .75, 1, 1.5, 2], ["0", "0.5", "0.75", "1", "1.5", "2"])
+    ax.axvline(.75, color="#899AA6", lw=.65, ls=(0, (2, 2)))
+    for field, name, color, mark, line, offset in (
+        ("regret70", "Opt-70", BLUE, "o", "-", 0),
+        ("regret50", "Opt-50", PLUM, "^", (0, (3, 1.6)), 1.8),
+        ("upper", "Robust", TEAL, "s", (0, (5, 1.5, 1.5, 1.5)), -2.5),
+    ):
+        vals = [float(r[field]) for r in robust]
+        dotline(ax, x, vals, color, mark, line, 4.0)
+        endlabel(ax, x[-1], vals[-1], name, color, offset)
+        if field in ("regret70", "upper"):
+            v = vals[x.index(.75)]
+            ax.annotate(f"{v:.2f}", (.75, v), (-5, 6) if field == "regret70" else (6, -6),
+                        ha="right" if field == "regret70" else "left", va="center",
+                        textcoords="offset points", color=color, fontweight="bold", fontsize=7.5)
+    text(fig, 110, 218, "Tier leakage cap η", 8, ha="center")
+    finish(fig, out, "r2_regret")
+
+
+def tradeoff(results, out):
+    grid = read(results/"grid1/grid.csv")
+    robust = one(read(results/"regret/robust.csv"), d=32, eta=.75)
+    domain = select(grid, d=32, low=.5, high=2, eta=.75)
+    chosen = [one(domain, design_high=.7), one(domain, design_high=.1), robust]
+    common = float(chosen[0]["common"])
+    check(float(chosen[1]["common"]), common, "Baseline")
+    fig = figure(296)
+    title(fig, 6, "a", "Gain over Common at η = 0.75 (%)")
+    ax = axes(fig, 24, 19, 169, 58)
+    ax.set(xlim=(0, 100), ylim=(-15, 36))
+    ax.set_yticks([-10, 0, 10, 20, 30])
+    ax.set_xticks([0, 25, 50, 75, 100])
+    ax.axhline(0, lw=.85, color=GRAY)
+    for key, row, line, offset in zip(METHODS, chosen, ("-", (0, (3, 2)), (0, (5, 1, 1, 1))),
+                                      (2.5, 0, -2.5)):
+        color, symbol, name = POLICIES[key]
+        lo = float(row["lowrisk"])
+        hi = float(row["highrisk"])
+        a, b = 100*(1-lo/common), 100*(1-hi/common)
+        dotline(ax, [0, 100], [a, b], color, symbol, line, size=3.9)
+        endlabel(ax, 100, b, name, color, offset)
+        if key == "Opt70":
+            cut = -100*a/(b-a)
+            if not 0 < cut < 100:
+                raise ValueError("No interior crossover")
+            ax.plot(cut, 0, "o", mfc="white", mec=BLUE, mew=1, ms=4, zorder=5)
+            ax.annotate(f"{cut:.2f}% break-even", (cut, 0), xytext=(47, -9.3),
+                        textcoords="data", fontsize=7.25, color=BLUE, va="center",
+                        arrowprops={"arrowstyle": "-", "color": BLUE, "lw": .65})
+    text(fig, 108.5, 96, "Actual high-tier share (%)", 8, ha="center")
+
+    # All 612 policies, grouped by the design share and leakage cap.
+    # At each point, the range is over tested (domain, budget pair) combinations.
+    caps = np.array([0, .1, .25, .5, .75, 1, 1.5, 2, 3])
+    shares = [.9, .7, .5, .3, .1]
+    median_cost = np.empty((len(shares), len(caps)))
+    title(fig, 113, "b", "Median gain by design share (%)")
+    ax = axes(fig, 24, 126, 175, 59)
+    ax.set(xlim=(0, 3.02), ylim=(-3, 85))
+    ax.set_yticks([0, 20, 40, 60, 80])
+    ax.text(.025, .91, "Bands show the range", fontsize=7.05, color=GRAY,
+            transform=ax.transAxes, va="top")
+    ax.set_xticks([0, .5, 1, 1.5, 2, 2.5, 3], ["0", "0.5", "1", "1.5", "2", "2.5", "3"])
+    count = 0
+    for j, (share, color, symbol) in enumerate(zip(
+            shares, ("#204261", BLUE, TEAL, "#A94D16", PLUM), ("D", "o", "s", "v", "^"))):
+        summary = []
+        for k, cap in enumerate(caps):
+            sel = select(grid, design_high=share, eta=float(cap))
+            keys = {(r["d"], r["low"], r["high"]) for r in sel}
+            if len(keys) != len(sel) or len(sel) != (20 if share == .7 else 12):
+                raise ValueError("Unexpected coverage in design grid")
+            count += len(sel)
+            gains, costs = [], []
+            for row in sel:
+                low, high, base = (float(row[f]) for f in ("lowrisk", "highrisk", "common"))
+                g = 1 - ((1-share)*low + share*high)/base
+                check(g, float(row["relative_gain"]), "Gain at design share")
+                gains.append(100*g)
+                costs.append(100*(low/base-1))
+            summary.append(np.percentile(gains, [0, 50, 100]))
+            median_cost[j, k] = np.median(costs)
+        lo, mid, hi = np.array(summary).T
+        ax.fill_between(caps, lo, hi, color=color, alpha=.26, lw=0)
+        dotline(ax, caps, mid, color, symbol, size=3)
+        endlabel(ax, 3, mid[-1], f"{100*share:.0f}%", color, -1 if j==0 else 0)
+    if count != len(grid) or count != 612:
+        raise ValueError("Incomplete grid")
+    text(fig, 112, 204, "Tier leakage cap η", 8, ha="center")
+
+    title(fig, 220, "c", "Median strict-tier cost (%)")
+    strip(fig, 178, 220, 38, ORANGE_MAP, "0", "20")
+    if median_cost.min() < -1e-5 or median_cost.max() > 20:
+        raise ValueError("Strict cost outside key")
+    for i, share in enumerate(shares):
+        text(fig, 23, 235+10.35*i, f"{100*share:.0f}%", 7.35, ha="right")
+        for j, cap in enumerate(caps):
+            v = max(0, median_cost[i, j])
+            x, y = 27+j*23.45, 235+10.35*i
+            color = ORANGE_MAP(v/20)
+            box(fig, x, y-4.9, 22.85, 9.8, color)
+            text(fig, x+11.43, y, f"{v:.1f}", 7.05, ink(color), ha="center")
+            if i == 0:
+                text(fig, x+11.43, 290, f"{cap:g}", 7.1, GRAY, ha="center")
+    text(fig, 22.5, 290, "η", 7.8, GRAY, ha="right")
+    finish(fig, out, "r2_tradeoff")
+
+
+def forest(fig, left, top, width, spacing, labels, show_labels, limits, ticks, heading):
+    """A common zero baseline and horizontal intervals for a categorical axis."""
+    height = spacing*len(labels)
+    ax = axes(fig, left, top, width, height)
+    ax.grid(False)
+    ax.set(xlim=limits, ylim=(len(labels)-.5, -.5))
+    for i in range(0, len(labels), 2):
+        ax.axhspan(i-.5, i+.5, color=PALE, lw=0, zorder=0)
+    for t in ticks:
+        ax.axvline(t, lw=.8 if t == 0 else .45,
+                   color="#8699A5" if t == 0 else RULE, zorder=.5)
+    ax.set_xticks(ticks)
+    ax.set_yticks(range(len(labels)), labels if show_labels else [""]*len(labels))
+    ax.tick_params(axis="y", colors=TEXT, labelsize=7.4)
+    ax.tick_params(axis="x", labelsize=7.1, length=2)
+    text(fig, left+width/2, top-7.5, heading, 7.5, TEXT, True, "center")
+    return ax
+
+
+def interval(ax, y, mean, lo, hi, color, shape, hollow=False):
+    lower, upper = ax.get_xlim()
+    if not np.all(np.isfinite([mean, lo, hi])) or not (lower < lo <= mean <= hi < upper):
+        raise ValueError(f"Interval would be clipped or inverted: {mean,lo,hi}")
+    ax.errorbar(mean, y, xerr=np.array([[mean-lo], [hi-mean]]),
+                marker=shape, ms=3.1 if hollow else 2.8, mfc="white" if hollow else color,
+                mec=color, mew=.72, ls="none", ecolor=color, elinewidth=1.05,
+                capsize=1.3, capthick=.8, zorder=3)
+
+
+def utility(results, out):
+    records = list(effects(results))
+    write(records, out/"paired_gains.csv")
+    fig = figure(262)
+    title(fig, 6, "a", "Raw error reduction vs Common (%)")
+    for key, x in zip(METHODS, (46, 104, 162)):
+        color, symbol, name = POLICIES[key]
+        marker(fig, x, 20, symbol, color, name, hollow=key == "Robust")
+    dslabels = ["Adult32", "Car4", "Zipf128", "Adult512"]
+    fields = ("gain_pct", "ci_low_pct", "ci_high_pct")
+    for j, (case, heading) in enumerate(zip(CASES, ("Random 70%", "Linked 70%", "Linked 20%"))):
+        ax = forest(fig, 39+68*j, 40, 61.5, 21.5, dslabels, j==0,
+                    (-17, 40), [-15, 0, 15, 30], heading)
+        for i, dataset in enumerate(DATASETS):
+            for k, method in enumerate(METHODS):
+                row = one(records, case=case, metric="histogram", dataset=dataset, method=method)
+                color, symbol, _ = POLICIES[method]
+                interval(ax, i+(k-1)*.266, *[row[f] for f in fields], color, symbol, method=="Robust")
+
+    title(fig, 153, "b", "Query error reduction vs Common (%)")
+    text(fig, 148, 167, "Opt-70, linked 70%", 7.4, GRAY, True)
+    marker(fig, 28, 167, "o", BLUE, "Raw")
+    marker(fig, 77, 167, "D", RUST, "Simplex", hollow=True)
+    labels = ["Education", "Income", "Edu. prefixes", "High-inc. prefixes"]
+    for j, (dataset, heading) in enumerate(zip(("Adult", "Adult512"), ("Adult32", "Adult512"))):
+        ax = forest(fig, 72+87*j, 186, 79, 15.5, labels, j==0,
+                    (-50, 60), [-40, 0, 40], heading)
+        for i, query in enumerate(QUERIES):
+            for post, color, symbol, off in [("Raw", BLUE, "o", -.2), ("Simplex", RUST, "D", .2)]:
+                row = one(records, dataset=dataset, case="correlated70", metric=query,
+                          postprocess=post, method="Opt70")
+                interval(ax, i+off, *[row[f] for f in fields], color, symbol, post=="Simplex")
+    finish(fig, out, "r2_utility")
+
+
+def sensitivity(results, out):
+    table = read(results/"presentation/sensitivity_summary.csv")
+    if len(table) != 15:
+        raise ValueError("Incomplete sensitivity grid")
+    fig = figure(262)
+    title(fig, 6, "a", "Simplex error ratio, Opt-70 / Cap-70")
+    cmap = LinearSegmentedColormap.from_list(
+        "ratio", ["#07527E", "#74B7D8", "#F5F7F7", "#F9BB80", "#933809"])
+    text(fig, 6, 21, "Opt-70 lower", 7.4, BLUE, True)
+    text(fig, 234, 21, "Cap-70 lower", 7.4, RUST, True, "right")
+    strip(fig, 88, 20, 64, cmap, "0.2", "5.0")
+    text(fig, 120, 28, "1", 7.1, GRAY, ha="center")
+    text(fig, 1, 40, "Penalty", 7.5, TEXT, True)
+    for i, penalty in enumerate([0, 1.2, 2.4]):
+        top = 49+i*15.6
+        text(fig, 31, top+7.4, f"{penalty:g}", 7.6, ha="right")
+        for j, share in enumerate([.1, .3, .5, .7, .9]):
+            r = one(table, requested_high=share, shift=-penalty, method="Opt70",
+                    reference="Cap70", postprocess="Simplex", reps=100)
+            ratio = float(r["opt70_mean"])/float(r["cap70_mean"])
+            check(100*(1-ratio), float(r["reduction_percent"]), "Simplex loss ratio")
+            low, high = [1 - float(r[k])/100 for k in ("ci95_high", "ci95_low")]
+            if not 0 < low <= ratio <= high or not .2 <= ratio <= 5:
+                raise ValueError("Unexpected range for loss ratio")
+            left = 36+j*40.4
+            if i == 0:
+                text(fig, left+19.75, 40, f"{share:.0%}", 7.4, TEXT, True, "center")
+            color = cmap(.5+.5*np.log(ratio)/np.log(5))
+            box(fig, left, top, 39.5, 14.7, color)
+            if low <= 1 <= high:
+                box(fig, left+.7, top+.7, 38.1, 13.3, "none", TEXT, 1.05, 2)
+            text(fig, left+19.75, top+7.4, f"{ratio:.2f}", 8, ink(color), ha="center")
+    text(fig, 136.5, 103, "High-tier share", 7.7, GRAY, ha="center")
+
+    title(fig, 120, "b", "Simplex MSE")
+    text(fig, 147, 120, "(c)", 8.5, TEXT, True)
+    text(fig, 164, 120, "Cap-70 bias²", 8.5, TEXT, True)
+    names = ("Common", "Opt70", "Cap70")
+    legend = [(GRAY, "s", "Common"), (BLUE, "o", "Opt-70"), (RUST, "^", "Cap-70")]
+    for (color, shape, name), x in zip(legend, [5, 59, 103]):
+        marker(fig, x, 135, shape, color, name, size=7.2)
+    text(fig, 190, 135, "Share of raw MSE", 7.25, GRAY, ha="center")
+    ns = [1024, 4096, 16384, 48842]
+    ax = axes(fig, 33, 149, 108, 81)
+    ax.set_xscale("log")
+    ax.set(xlim=(1.25, 135), ylim=(3.5, -.5))
+    ax.set_xticks([2, 5, 10, 20, 50, 100], ["2", "5", "10", "20", "50", "100"])
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.set_yticks(range(4), [f"{n:,}" for n in ns])
+    ax.grid(False)
+    ax.grid(axis="x", color=RULE, lw=.5)
+    for i in range(3):
+        ax.axhline(i+.5, lw=.48, color=RULE, zorder=0)
+    ax.tick_params(axis="y", colors=TEXT)
+    text(fig, 19, 149, "Rows", 7.3, GRAY, True, "center")
+    text(fig, 87, 253, "MSE × 1,000", 7.5, ha="center")
+    for i, n in enumerate(ns):
+        folder = results/f"study/sample/Adult/n{n}"
+        obs = read(folder/"summary.csv")
+        for k, method in enumerate(names):
+            r = one(obs, method=method, postprocess="Simplex", metric="hist_l2", n=n, reps=100)
+            mean, low, high = [1000*float(r[f]) for f in ("mean", "ci95_low", "ci95_high")]
+            check(high+low, 2*mean, "Mean interval")
+            color, shape, _ = legend[k]
+            interval(ax, i+.28*(k-1), mean, low, high, color, shape)
+        p = json.loads((folder/"predictions.json").read_text(encoding="utf-8"))
+        cap = p["methods"]["Cap70"]
+        total = cap["predicted_raw_l2"]
+        check(total, cap["squared_bias"]+cap["variance_of_mean"], "Bias decomposition")
+        check(p["n"], n, "Sample size")
+        frac = cap["squared_bias"]/total
+        y = 149+81*(i+.5)/4
+        box(fig, 153, y-5, 79, 10, "#DDE6ED")
+        box(fig, 153, y-5, 79*frac, 10, RUST)
+        text(fig, 229, y, f"{frac:.1%}", 7.45, TEXT, True, "right")
+    for x, color, label in ((151, RUST, "Bias²"), (188, "#DDE6ED", "Variance")):
+        box(fig, x, 248, 6, 6, color)
+        text(fig, x+8.5, 251, label, 7.1)
+    finish(fig, out, "r2_sensitivity")
+
+
+def systems(results, out):
+    rows = read(results/"presentation/systems_summary.csv")
+    counts = (10000, 100000, 1000000)
+    powers = np.arange(8, 17, 2)
+    policies = [("Common5", GRAY, "o"), ("Hidden5", BLUE, "s")]
+    if len(rows) != 30:
+        raise ValueError("Missing systems measurements")
+    fig = figure(281)
+    marker(fig, 42, 6, "o", GRAY, "Common (3 bits)", hollow=True)
+    marker(fig, 132, 6, "s", BLUE, "Hidden (5 bits)")
+    # Columns hold n fixed. Rows (a) and (b) show absolute milliseconds,
+    # while row (c) reports one setup divided by median warm time.
+    panels = (
+        ("a", "Encoding and aggregation (ms)", "warm",
+         [(1.3, 5.65, [2, 3, 4, 5]), (16, 32, [20, 25, 30]), (190, 336, [200, 250, 300])]),
+        ("b", "Aggregation alone (ms)", "aggregate",
+         [(.28, 3.2, [1, 2, 3]), (5, 10, [6, 8, 10]), (70, 92, [70, 80, 90])]),
+        ("c", "Setup time / median warm time (%)", "setup",
+         [(23, 45, [25, 30, 35, 40]), (2, 7, [2, 4, 6]), (0, .8, [0, .4, .8])]),
+    )
+    for i, (letter, label, metric, ranges) in enumerate(panels):
+        y = [23, 107, 187][i]
+        title(fig, y, letter, label)
+        for j, (n, (floor, ceil, ticks)) in enumerate(zip(counts, ranges)):
+            left = 19.5 + j*80.8
+            ax = axes(fig, left, y+21, 57, 48)
+            text(fig, left+28.5, y+12.5, f"n = {n:,}", 7.35, GRAY, True, "center")
+            ax.set(xlim=(7.35, 16.65), ylim=(floor, ceil))
+            ax.set_yticks(ticks, [f"{v:g}" for v in ticks])
+            ax.set_xticks(powers, [str(v) for v in powers] if i == 2 else [""]*5)
+            ax.tick_params(axis="both", labelsize=7.05, pad=1.8)
+            ax.tick_params(axis="x", length=1.6 if i==2 else 0)
+            for k, (method, color, mark) in enumerate(policies):
+                vals = []
+                for power in powers:
+                    row = one(rows, d=2**int(power), n=n, method=method, reps=5, bits=3+2*k)
+                    if metric == "setup":
+                        med = 100*float(row["cold_setup_s_median"])/float(row["warm_s_median"])
+                        low = high = med
+                    else:
+                        med, low, high = [1000*float(row[metric+"_s_"+q])
+                                          for q in ("median", "q25", "q75")]
+                    if not floor < low <= med <= high < ceil:
+                        raise ValueError(f"Missing or clipped time interval: {method,n,power,low,high}")
+                    vals.append((med, low, high))
+                med, low, high = np.array(vals).T
+                xs = powers + (k-.5)*.42
+                ax.plot(xs, med, lw=1.05, color=color, ls="-" if k else (0, (2, 1.3)))
+                if metric != "setup":
+                    ax.errorbar(xs, med, yerr=[med-low, high-med], ls="none", color=color,
+                                elinewidth=.85, capsize=1.35, capthick=.8, zorder=3)
+                ax.plot(xs, med, ls="none", marker=mark, color=color, markersize=3.5 if not k else 3.25,
+                        mfc=color if k else "white", mec=color, mew=.6, zorder=4)
+    text(fig, 120, 275, "log₂ d  (d = number of cells)", 7.6, ha="center")
+    finish(fig, out, "r2_systems")
+
+
+def main():
+    base = Path(__file__).resolve().parents[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, default=base/"results/presentation",
+                        help="presentation directory within the released results tree")
+    parser.add_argument("--out", type=Path, default=base/"figures")
+    args = parser.parse_args()
+    out = args.out
+    out.mkdir(exist_ok=True, parents=True)
+    results = args.input.resolve().parent
+    if args.input.resolve() != results/"presentation":
+        raise ValueError("Use a presentation directory within a complete results tree")
+    for draw in (regret, tradeoff, utility, sensitivity, systems):
+        draw(results, out)
+        print("Generated", draw.__name__)
+
 
 if __name__ == "__main__":
-    root = Path(__file__).resolve().parents[1]
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=root / "results/presentation")
-    parser.add_argument("--out", type=Path, default=root / "figures")
-    opts = parser.parse_args()
-    OUT = opts.out
-    OUT.mkdir(exist_ok=True, parents=True)
-    def rows(name):
-        with (opts.input / (name + ".csv")).open(newline="", encoding="utf-8") as f:
-            return list(csv.DictReader(f))
-    ROOT = opts.input.resolve().parents[1]
-    style()
-    theory_figures()
-    def combined(name):
-        paths = sorted((ROOT / "results/study").glob("*/*/*/" + name + ".csv"))
-        if len(paths) != 31:
-            raise ValueError("Missing study cells")
-        return [row for file in paths for row in read_rows(file)]
-    summary = combined("summary")
-    utility_figure(summary, combined("workload_summary"))
-    heatmap = rows("sensitivity_summary")
-    assert len(heatmap) == 15
-    for i, row in enumerate(heatmap):
-        assert math.isclose(float(row["shift"]), -1.2 * (i//5))
-        assert math.isclose(float(row["requested_high"]), .1 + .2 * (i%5))
-        for k in ("reduction_percent", "ci95_low", "ci95_high"):
-            row[k] = num(row, k)
-    sensitivity_figure(summary, heatmap)
-    stats = rows("systems_summary")
-    for row in stats:
-        for k in ("d", "n", "bits"):
-            row[k] = int(row[k])
-        for k in row:
-            if k.startswith(("warm_s_", "cold_s_")):
-                row[k] = num(row, k)
-    systems_figure(stats)
+    main()
+
