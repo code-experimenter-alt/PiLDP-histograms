@@ -1,0 +1,160 @@
+{
+  "conditioning": "Fixed records, tier assignments and decoder weights",
+  "target": "Empirical value histogram",
+  "n": 1728,
+  "d": 4,
+  "rho": [
+    0.29976851851851855,
+    0.7002314814814814
+  ],
+  "methods": {
+    "Common": {
+      "bias_vector": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_tier_variance": [
+        36.75928280129487,
+        36.75928280129487
+      ],
+      "theoretical_pointwise_unbiased": true,
+      "retained_per_tier_risk": [
+        36.75928280129487,
+        36.75928280129487
+      ],
+      "squared_bias": 0.0,
+      "variance_of_mean": 0.0212727331026012,
+      "predicted_raw_l2": 0.0212727331026012,
+      "theory_unbiased_l2": 0.0212727331026012
+    },
+    "Opt70": {
+      "bias_vector": [
+        -2.3671871433204205e-12,
+        2.305372328222552e-13,
+        1.062702202471301e-12,
+        1.0739477080268645e-12
+      ],
+      "per_tier_variance": [
+        41.52946373941531,
+        24.651558607828946
+      ],
+      "theoretical_pointwise_unbiased": true,
+      "retained_per_tier_risk": [
+        41.529463740207774,
+        24.651558607828942
+      ],
+      "squared_bias": 7.939422037932346e-24,
+      "variance_of_mean": 0.017193879181030495,
+      "predicted_raw_l2": 0.017193879181030495,
+      "theory_unbiased_l2": 0.017193879181167965
+    },
+    "Opt10": {
+      "bias_vector": [
+        1.0686995270218584e-13,
+        -1.0407762614702187e-14,
+        -4.797724717509056e-14,
+        -4.84849429123931e-14
+      ],
+      "per_tier_variance": [
+        36.94921740434064,
+        33.000948844048054
+      ],
+      "theoretical_pointwise_unbiased": true,
+      "retained_per_tier_risk": [
+        36.94921740430886,
+        33.00094884404805
+      ],
+      "squared_bias": 1.6182114248929184e-26,
+      "variance_of_mean": 0.019782705706643637,
+      "predicted_raw_l2": 0.019782705706643637,
+      "theory_unbiased_l2": 0.01978270570663812
+    },
+    "Robust": {
+      "bias_vector": [
+        -9.068452329084619e-13,
+        8.828833369122504e-14,
+        4.071242764210522e-13,
+        4.1143262279618465e-13
+      ],
+      "per_tier_variance": [
+        39.33407686905026,
+        26.25426263404526
+      ],
+      "theoretical_pointwise_unbiased": true,
+      "retained_per_tier_risk": [
+        39.3340768693373,
+        26.254262634045304
+      ],
+      "squared_bias": 1.1651900858670884e-24,
+      "variance_of_mean": 0.01746248794546883,
+      "predicted_raw_l2": 0.01746248794546883,
+      "theory_unbiased_l2": 0.01746248794551864
+    },
+    "Cap70": {
+      "bias_vector": [
+        0.01007975168332038,
+        0.0026849993566923167,
+        -0.00633835913710974,
+        -0.0064263919029029365
+      ],
+      "per_tier_variance": [
+        8.036646321364174,
+        7.069296797784666
+      ],
+      "theoretical_pointwise_unbiased": false,
+      "squared_bias": 0.00019028392498351716,
+      "variance_of_mean": 0.0042588412797208855,
+      "predicted_raw_l2": 0.004449125204704403
+    },
+    "CapPi": {
+      "bias_vector": [
+        0.009998721008066902,
+        0.0026894165523481057,
+        -0.006300263889392728,
+        -0.006387873671022252
+      ],
+      "per_tier_variance": [
+        8.033817115760995,
+        7.066808136057988
+      ],
+      "theoretical_pointwise_unbiased": false,
+      "squared_bias": 0.00018770563830212766,
+      "variance_of_mean": 0.004257342005380592,
+      "predicted_raw_l2": 0.00444504764368272
+    },
+    "Drop": {
+      "bias_vector": [
+        0.011196924122481668,
+        0.003011704501615025,
+        -0.00705526003418112,
+        -0.007153368589915548
+      ],
+      "per_tier_variance": [
+        5.990276838464869,
+        4.930694909291073
+      ],
+      "theoretical_pointwise_unbiased": false,
+      "squared_bias": 0.0002353888501427638,
+      "variance_of_mean": 0.0030372246611391754,
+      "predicted_raw_l2": 0.0032726135112819393
+    },
+    "Tier": {
+      "bias_vector": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "per_tier_variance": [
+        36.75928280129487,
+        1.2330791264009375
+      ],
+      "theoretical_pointwise_unbiased": true,
+      "squared_bias": 0.0,
+      "variance_of_mean": 0.006876572089473982,
+      "predicted_raw_l2": 0.006876572089473982
+    }
+  }
+}
